@@ -11,3 +11,5 @@ h5netcdf
 geopandas
 
 rasterio
+
+scikit-learn 
