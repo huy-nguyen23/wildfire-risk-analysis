@@ -1,6 +1,6 @@
 import pandas as pd 
 
-OUTCOMES=["hit","false alarm","missed fire","quiet days"]
+OUTCOMES=["hit","false alarm","missed fire","quiet day"]
 
 def confusion_counts(actual,alert):
     return {
