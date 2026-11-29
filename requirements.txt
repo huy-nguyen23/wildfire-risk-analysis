@@ -13,3 +13,6 @@ geopandas
 rasterio
 
 scikit-learn 
+
+pyarrow
+plotly
