@@ -12,11 +12,11 @@ from analysis import descriptive as ds
 from analysis import regional as rg 
 from analysis import risk_score as rs 
 from models import baseline as bl,evaluation as ev
-from visualization import interactive as iv,hotspot_map as hm,risk_map as rm 
+from visualization import interactive as iv,hotspot_map as hm,risk_map as rm,dashboard as db
 
 log=logging.getLogger("make_charts") 
 
-GROUPS = ["hotspots", "weather", "model", "map", "risk"]
+GROUPS = ["hotspots", "weather", "model", "map", "risk","dashboard"]
 
 DEFAULT_SELECTED = ["THA", "VNM"]
 
@@ -186,6 +186,65 @@ def make_risk_maps(args):
     path = rm.save_png(fig, "risk_map_period")
     log.info("    saved %s", path.name)
 
+def make_dashboard_page():
+    # 1. Where and when: hotspot totals per country and month
+    cells = rg.build_country_cells(verbose=False)
+    totals = ds.monthly_fire_totals(verbose=False)
+    ranking = db.country_ranking(totals, cells)
+    seasonal = iv.seasonal_by_country(iv.monthly_by_country(totals, cells))
+    points = hm.load_hotspots(verbose=False)
+    log.info("    ranking of the countries:")
+    log_table(ranking)
+
+    # 2. Can we predict it: model and score on random cell-days of the test years
+    model, medium_from, high_from = rm.train_final_model(verbose=False)
+    natural = bl.load_natural_sample(verbose=False)
+    natural["probability"] = bl.fire_probability(model, natural)
+    natural = rs.add_risk_score(natural)
+    alerts = db.alert_results(natural, "probability", high_from)
+    by_country = rg.metrics_by_group(natural, "probability", high_from)
+    log.info("    model and score on %s:", bl.TEST_YEARS)
+    log_table(alerts)
+
+    # 3. Fire history vs weather risk in the last dry season
+    last_year = max(config.PROCESSING_YEARS)
+    months = [2, 3, 4]
+    panel = rm.add_levels(rm.load_period(last_year, months, verbose=False), model, medium_from, high_from)
+    period_cells, history_years = rm.add_history(rm.cell_summary(panel), last_year, months)
+    history_check = {
+        "year": last_year,
+        "weather_pct": rm.top_cells_check(period_cells, "score_high_pct", shares=[20]).iloc[0]["share_of_fire_days_pct"],
+        "history_pct": rm.top_cells_check(period_cells, "past_fire_days_per_year", shares=[20]).iloc[0]["share_of_fire_days_pct"],
+    }
+    del panel
+
+    test_years = f"{bl.TEST_YEARS[0]}-{bl.TEST_YEARS[-1]}"
+    kpis = db.make_kpis(totals, ranking, alerts, test_years)
+    insights = db.write_insights(ranking, alerts, by_country, history_check, db.dry_season_share(totals))
+    log.info("    insights:")
+    for number, sentence in enumerate(insights, start=1):
+        log.info("      %d. %s", number, sentence)
+
+    title = "Wildfire hotspots in mainland Southeast Asia, 2020-2025"
+    fig = db.make_dashboard(kpis, ranking, seasonal, points, by_country, insights, title)
+    path = db.save_png(fig)
+    log.info("    saved %s", path.name)
+
+    if SAVE_HTML:
+        monthly = iv.monthly_by_country(totals, cells)
+        curve, score = iv.precision_recall_points(natural, "probability", [round(step / 100, 2) for step in range(1, 61)])
+        figures = [
+            ("When: hotspots per 1,000 km² by month", iv.plot_monthly(monthly, "hotspots_per_1000km2", title="Click a country in the legend to hide it")),
+            ("Can we predict it? Model vs Fire Risk Score", iv.plot_precision_recall(curve, score, title=f"Random cell-days {test_years}")),
+        ]
+        images = []
+        for heading, file_name in [("Where: hotspot density", "hotspot_map.png"), ("Risk map vs fire history", "risk_map_period.png"), ("Same model, five countries", "model_by_country.png")]:
+            if (config.FIGURES_DIR / file_name).exists():
+                images.append((heading, file_name))
+        page = db.dashboard_html(title, kpis, ranking, figures, images, insights)
+        path = db.save_html(page)
+        log.info("    saved %s", path.name)
+
 def run_group(group,args):
     if group == "hotspots":
         make_hotspot_charts(args.countries)
@@ -197,6 +256,8 @@ def run_group(group,args):
         make_hotspot_map(args)
     elif group == "risk":
         make_risk_maps(args)
+    elif group == "dashboard":
+        make_dashboard_page() 
     else:
         raise ValueError(f"Unknown group {group!r}. Known groups: {GROUPS}")
 
