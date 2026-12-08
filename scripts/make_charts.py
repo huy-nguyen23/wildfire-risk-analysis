@@ -12,7 +12,7 @@ from analysis import descriptive as ds
 from analysis import regional as rg 
 from analysis import risk_score as rs 
 from models import baseline as bl,evaluation as ev
-from visualization import interactive as iv
+from visualization import interactive as iv,hotspot_map as hm,risk_map as rm 
 
 log=logging.getLogger("make_charts") 
 
@@ -100,6 +100,92 @@ def make_model_charts():
     fig = iv.plot_monthly_alerts(alerts, title="Score and model raise alerts in the same months as the fires")
     save(fig, "alerts_by_month")
 
+def make_hotspot_map(args):
+    points = hm.load_hotspots(years=args.years, verbose=False)
+    log.info("    filters (hotspots left after each one):")
+    points = hm.filter_hotspots(points, countries=args.countries, months=args.months, confidence=args.confidence, verbose=False)
+    log.info("      after country / month / confidence: %s", f"{len(points):,}")
+    points = hm.add_landcover(points)
+    points = hm.filter_landcover(points, land_cover=args.land_cover, verbose=False)
+    log.info("      after land cover:                   %s", f"{len(points):,}")
+    if len(points) == 0:
+        raise ValueError("No hotspot matches these filters")
+
+    subtitle = hm.describe_filters(args.years, args.countries, args.months, args.confidence, args.land_cover)
+    fig = hm.make_static_map(points, "Where the fire hotspots are", f"{subtitle} | {len(points):,} hotspots", countries=args.countries)
+    path = hm.save_static_map(fig, args.map_name)
+    log.info("    saved %s", path.name)
+
+    if not SAVE_HTML:
+        return
+
+    n_matching = len(points)
+    points, share = hm.limit_points(points, max_points=args.max_points, verbose=False)
+    log.info("      shown on the map:                   %s (%.1f%%)", f"{len(points):,}", share * 100)
+
+    subtitle += f" | {n_matching:,} hotspots"
+    if share < 1:
+        subtitle += f", random {share:.1%} shown"
+    fmap = hm.make_hotspot_map(points, "VIIRS fire hotspots", subtitle, countries=args.countries)
+
+    path = hm.save_map(fmap, args.map_name)
+    log.info("    saved %s (%.1f MB)", path.name, path.stat().st_size / (1024 * 1024))
+
+def log_table(table):
+    for line in table.to_string(index=False).splitlines():
+        log.info("      %s", line)
+        
+def make_risk_maps(args):
+    date = rm.pd.Timestamp(args.date)
+    months = args.months if args.months is not None else [2, 3, 4]
+    if date.month not in months:
+        months = sorted(months + [date.month])
+    countries = args.countries if args.countries is not None else list(hm.COUNTRY_NAMES.keys())
+
+    model, medium_from, high_from = rm.train_final_model(verbose=False)
+    log.info("    model levels: Medium from %s, High from %s", medium_from, high_from)
+    panel = rm.load_period(date.year, months, verbose=False)
+    panel = panel[panel["country"].isin(countries)].reset_index(drop=True)
+    panel = rm.add_levels(panel, model, medium_from, high_from)
+
+    # 1. One day: risk level of every cell, with that day's hotspots on top
+    day = rm.one_day(panel, date)
+    hotspots = rm.hotspots_on(date, countries)
+    for column in ["score_level", "model_level"]:
+        log.info("    %s on %s (does the map match the fires?):", column, date.date())
+        log_table(rm.level_check(day, column))
+    fig = rm.plot_day_maps(day, hotspots, date, countries, medium_from, high_from)
+    path = rm.save_png(fig, "risk_map_day")
+    log.info("    saved %s", path.name)
+    if SAVE_HTML:
+        path = iv.save_html(rm.plot_day_interactive(day, hotspots, date), "risk_map_day")
+        log.info("    saved %s", path.name)
+
+    # 2. Whole period: how often each cell was High, next to how often it really burned
+    cells = rm.cell_summary(panel)
+    rho = rm.spearman(cells, "score_high_pct", "fire_days")
+    log.info("    Spearman, days scored High vs days with fire, per cell: %s", rho)
+    log.info("    riskiest cells by the score vs the fires they had:")
+    log_table(rm.top_cells_check(cells, "score_high_pct"))
+    log.info("    riskiest cells by the model vs the fires they had:")
+    log_table(rm.top_cells_check(cells, "mean_probability"))
+
+    # 3. History: do the cells that burned in earlier years burn again?
+    cells, history_years = rm.add_history(cells, date.year, months)
+    log.info("    cells that burned most in %s vs the fires they had this year:", history_years)
+    log_table(rm.top_cells_check(cells, "past_fire_days_per_year"))
+    rho_history = rm.spearman(cells, "past_fire_days_per_year", "fire_days")
+    log.info("    Spearman, past fire days vs fire days this year, per cell: %s", rho_history)
+
+    month_names = ", ".join(ds.MONTH_NAMES[m - 1] for m in months)
+    by_score = rm.top_cells_check(cells, "score_high_pct", shares=[20]).iloc[0]
+    by_history = rm.top_cells_check(cells, "past_fire_days_per_year", shares=[20]).iloc[0]
+    title = (f"{month_names} {date.year}, the riskiest 20% of cells: {by_score['share_of_fire_days_pct']:.0f}% of the "
+             f"fire days by weather risk, {by_history['share_of_fire_days_pct']:.0f}% by fire history")
+    fig = rm.plot_period_maps(cells, title, countries, history_years)
+    path = rm.save_png(fig, "risk_map_period")
+    log.info("    saved %s", path.name)
+
 def run_group(group,args):
     if group == "hotspots":
         make_hotspot_charts(args.countries)
@@ -107,6 +193,10 @@ def run_group(group,args):
         make_weather_charts()
     elif group == "model":
         make_model_charts()
+    elif group == "map":
+        make_hotspot_map(args)
+    elif group == "risk":
+        make_risk_maps(args)
     else:
         raise ValueError(f"Unknown group {group!r}. Known groups: {GROUPS}")
 
@@ -114,6 +204,14 @@ def build_parser():
     parser = argparse.ArgumentParser(description="Make the charts and maps (PNG files in figures/, HTML too with --html).")
     parser.add_argument("--only", choices=GROUPS, default=None, help="make only one group of charts")
     parser.add_argument("--countries", nargs="+", default=None, choices=list(iv.COUNTRY_NAMES.keys()), help="countries for the 'selected countries' chart and the map, e.g. --countries KHM LAO")
+    
+    parser.add_argument("--years", nargs="+", type=int, default=[2025], choices=config.PROCESSING_YEARS, help="map: years to show (default 2025)")
+    parser.add_argument("--months", nargs="+", type=int, default=None, choices=list(range(1, 13)), help="map and risk: months to use, e.g. --months 2 3 4 (risk default: 2 3 4)")
+    parser.add_argument("--confidence", nargs="+", default=None, choices=hm.CONFIDENCE_LEVELS, help="map: FIRMS confidence levels to keep")
+    parser.add_argument("--land-cover", nargs="+", default=None, choices=list(hm.LANDCOVER_COLOURS.keys()), help="map: land cover of the cell")
+    parser.add_argument("--max-points", type=int, default=30000, help="map: at most this many points (a random sample if there are more)")
+    parser.add_argument("--map-name", default="hotspot_map", help="map: file name in figures/, without .png / .html")
+    parser.add_argument("--date", default="2025-03-15", help="risk: the day for the daily risk map (its year and --months give the period map)")
     parser.add_argument("--html", action="store_true", help="also save interactive HTML versions (to look at on this computer, not committed)")
     parser.add_argument("--log-level", default="INFO", choices=["DEBUG", "INFO", "WARNING", "ERROR"])
     return parser
