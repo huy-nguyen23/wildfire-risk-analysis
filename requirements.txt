@@ -18,3 +18,5 @@ pyarrow
 plotly
 kaleido
 folium
+
+streamlit
