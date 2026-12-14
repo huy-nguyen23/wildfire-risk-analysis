@@ -85,3 +85,33 @@ def level_check(cell_table):
     result["share_of_cells_pct"] = (result["cells"] / result["cells"].sum() * 100).round(1)
     result["share_of_fire_days_pct"] = (result["fire_days"] / max(result["fire_days"].sum(), 1) * 100).round(1)
     return result.reset_index()
+
+FEATURE_LABELS = {
+    "temp_max_c": "Max temperature",
+    "rainfall_7d_mm": "Rain in the last 7 days",
+    "dry_days": "Dry days in a row",
+    "wind_speed_kmh": "Wind speed",
+    "soil_moisture": "Soil moisture",
+    "forest_pct": "Forest share",
+    "grassland_pct": "Grassland share",
+    "cropland_pct": "Cropland share",
+}
+
+def plot_contributions(rows):
+    ordered = sorted(rows, key=lambda row: abs(row["contribution"]))
+    labels = []
+    values = []
+    colours = []
+    hover = []
+    for row in ordered:
+        labels.append(FEATURE_LABELS[row["feature"]])
+        values.append(round(row["contribution"], 2))
+        colours.append("#b8302f" if row["contribution"] > 0 else "#2a78d6")
+        hover.append(f"{FEATURE_LABELS[row['feature']]}: {row['value']:.2f} (average day {row['average']:.2f})")
+    fig = go.Figure(go.Bar(x=values, y=labels, orientation="h", marker_color=colours, text=[f"{v:+.2f}" for v in values], textposition="outside", hovertext=hover, hoverinfo="text"))
+    fig.add_vline(x=0, line_color="#52514e", line_width=1)
+    fig.update_xaxes(range=[min(min(values), 0) - 0.4, max(max(values), 0) + 0.4])
+    fig.update_xaxes(title="Push on the risk (log-odds): right = higher, left = lower")
+    fig = interactive.finish_figure(fig, "What drives this prediction, compared with an average day", height=420)
+    fig.update_layout(hovermode="closest", showlegend=False)
+    return fig

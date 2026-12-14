@@ -22,6 +22,9 @@ st.sidebar.caption("Hotspots: NASA FIRMS (VIIRS). Weather: ERA5-Land. Land cover
 pages = [
     st.Page("app_pages/hotspots.py", title="Hotspots", icon="🔥", default=True),
     st.Page("app_pages/risk_score.py", title="Fire Risk Score", icon="🌡️"),
+    st.Page("app_pages/predict.py", title="Try the model", icon="🧮"),
     st.Page("app_pages/data_sources.py", title="Data sources", icon="🛰️"),
 ]
-st.navigation(pages).run()
+page = st.navigation(pages)
+page.run()
+st.sidebar.caption("Hotspots: NASA FIRMS (VIIRS). Weather: ERA5-Land. Land cover: ESA WorldCover.")

@@ -1,8 +1,11 @@
 from pathlib import Path
 import pandas as pd 
 import streamlit as st
+import json
 
 APP_DIR = Path(__file__).resolve().parent.parent / "data" / "app"
+
+APP_FILES = ["cells.parquet", "monthly_country.parquet", "cell_month.parquet", "fire_model.json"]
 
 COUNTRY_NAMES = {"KHM": "Cambodia", "LAO": "Laos", "MMR": "Myanmar", "THA": "Thailand", "VNM": "Vietnam"}
 
@@ -23,6 +26,10 @@ def load_monthly_country():
 @st.cache_data
 def load_cell_month():
     return pd.read_parquet(APP_DIR/"cell_month.parquet")
+
+@st.cache_data
+def load_model():
+    return json.loads((APP_DIR / "fire_model.json").read_text(encoding="utf-8"))
 
 def check_data():
     missing = []
@@ -55,3 +62,6 @@ def describe_filters(countries,year,month):
     if month is not None:
         when = f"{MONTHS[month - 1]} of {when}" if year is None else f"{MONTHS[month - 1]} {year}"
     return f"{where} · {when}"
+
+def download_csv(table,label,file_name):
+    st.download_button(label, data=table.to_csv(index=False).encode("utf-8"), file_name=file_name, mime="text/csv", icon=":material/download:")
