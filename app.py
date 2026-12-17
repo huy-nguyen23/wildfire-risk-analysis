@@ -10,14 +10,7 @@ from app_pages import common
 
 st.set_page_config(page_title="Wildfire Risk - Southeast Asia", page_icon="🔥", layout="wide")
 
-st.sidebar.title("Filters")
-st.sidebar.multiselect(
-    "Countries", options=list(common.COUNTRY_NAMES.keys()), default=list(common.COUNTRY_NAMES.keys()),
-    format_func=lambda code: common.COUNTRY_NAMES[code], key="countries",
-)
-st.sidebar.selectbox("Year", options=["All years"] + common.YEARS, key="year")
-st.sidebar.selectbox("Month", options=["All months"] + common.MONTHS, key="month")
-st.sidebar.caption("Hotspots: NASA FIRMS (VIIRS). Weather: ERA5-Land. Land cover: ESA WorldCover.")
+common.keep_filter_values()
 
 pages = [
     st.Page("app_pages/hotspots.py", title="Hotspots", icon="🔥", default=True),
