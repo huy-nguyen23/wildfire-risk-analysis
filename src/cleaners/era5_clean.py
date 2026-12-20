@@ -114,6 +114,12 @@ def to_dataframe(dataset):
 
     return table
 
+def rain_by_day(df,time_column="time"):
+    table = df[["grid_id", time_column, "tp"]].copy()
+    table["date"] = (pd.to_datetime(table[time_column]) - pd.Timedelta(hours=1)).dt.floor("D")
+    rain = table.groupby(["grid_id", "date"])["tp"].max().reset_index()
+    return rain.rename(columns={"tp": "rain_m"})
+
 def aggregate_daily(df,time_column="time",verbose=True):
     table = df.copy()
     table[time_column] = pd.to_datetime(table[time_column])
@@ -123,13 +129,13 @@ def aggregate_daily(df,time_column="time",verbose=True):
 
     daily = table.groupby(["grid_id", "date"]).agg(
         temp_max_k=("t2m", "max"),
-        temp_mean_k=("t2m", "mean"),
-        rain_m=("tp", "max"),             
+        temp_mean_k=("t2m", "mean"),             
         soil_moisture=("swvl1", "mean"),
         wind_speed_ms=("wind_speed_ms", "mean"),
         latitude=("latitude", "first"),
         longitude=("longitude", "first"),
     ).reset_index()
+    daily = daily.merge(rain_by_day(table, time_column), on=["grid_id", "date"], how="left")
 
     daily["temp_max_c"] = kelvin_to_celsius(daily["temp_max_k"])
     daily["temp_mean_c"] = kelvin_to_celsius(daily["temp_mean_k"])
@@ -193,6 +199,7 @@ def clean_era5_folder(raw_dir=None,region_name=None,years=None,verbose=True):
     files = find_era5_files(raw_dir, region_name, years)
 
     daily_tables = []
+    rain_tables=[]
     hourly_rows = 0
 
     for number, file in enumerate(files, start=1):
@@ -200,6 +207,7 @@ def clean_era5_folder(raw_dir=None,region_name=None,years=None,verbose=True):
             hourly = to_dataframe(dataset)
         hourly_rows = hourly_rows + len(hourly)
         daily_tables.append(aggregate_daily(hourly, verbose=False))
+        rain_tables.append(rain_by_day(hourly))
 
         if verbose:
             print(f"  [{number}/{len(files)}] {file.name[:60]}... -> {len(daily_tables[-1]):,} daily rows")
@@ -209,6 +217,13 @@ def clean_era5_folder(raw_dir=None,region_name=None,years=None,verbose=True):
     n_before = len(daily)
     daily = daily.drop_duplicates(subset=["grid_id", "date"], keep="first")
     n_repeated = n_before - len(daily)
+    
+    rain = pd.concat(rain_tables, ignore_index=True)
+    rain = rain.groupby(["grid_id", "date"])["rain_m"].max().reset_index()
+    columns = list(daily.columns)
+    daily = daily.drop(columns=["rainfall_mm"]).merge(rain, on=["grid_id", "date"], how="left")
+    daily["rainfall_mm"] = metres_to_mm(daily["rain_m"])
+    daily = daily[columns]
 
     report = {
         "files": len(files),
@@ -235,5 +250,5 @@ def save_daily(df,path=None):
     path.parent.mkdir(parents=True, exist_ok=True)
 
     df.to_parquet(path, index=False)
-    print(f"Saved {len(df):,} rows -> {path}")
+    print(f"Saved {len(df):,} rows -> {config.short_path(path)}")
     return path    
