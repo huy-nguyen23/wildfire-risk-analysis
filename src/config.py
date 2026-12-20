@@ -6,12 +6,24 @@ from pathlib import Path
 BASE_DIR=Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR/".env") # read file .env
 MAP_KEY=os.getenv("MAP_KEY")
-CDSAPI_URL=os.getenv("CDSAPI_URL")
+CDSAPI_URL=os.getenv("CDSAPI_URL", "https://cds.climate.copernicus.eu/api")
 CDSAPI_KEY=os.getenv("CDSAPI_KEY")
 
+def short_path(path):
+    try:
+        return Path(path).resolve().relative_to(BASE_DIR).as_posix()
+    except ValueError:
+        return str(path)
 
-if not MAP_KEY:
-    raise RuntimeError("FIRMS MAP KEY NOT FOUND.")
+def require_map_key():
+    if not MAP_KEY:
+        raise RuntimeError(
+            "MAP_KEY not found.\n"
+            "  1. Ask for a free key at https://firms.modaps.eosdis.nasa.gov/api/map_key/\n"
+            "  2. Copy .env.example to .env\n"
+            "  3. Put the key after MAP_KEY= in .env"
+        )
+    return MAP_KEY
 
 DATA_DIR=BASE_DIR / "data"
 RAW_DIR=DATA_DIR / "raw"
@@ -138,7 +150,7 @@ DRY_DAY_THRESHOLD_MM = 1.0
 
 RAINFALL_WINDOW_DAYS = 7
 
-DRY_SEASON_MONTHS=[1,2,3,4,5]
+DRY_SEASON_MONTHS=[1,2,3,4]
 
 EXTREME_HEAT_C=35.0
 
@@ -153,6 +165,7 @@ PROVINCES_PATH = RAW_DIR / "boundaries" / "ne_10m_admin_1_states_provinces.zip"
 
 PROCESSING_REGION="southeast_asia"
 PROCESSING_YEARS=[2020,2021,2022,2023,2024,2025]
+DESIGN_YEARS=[2020,2021,2022,2023]
 
 PROCESSED_FILES = {
     "firms_clean": PROCESSED_DIR / "firms_clean.parquet",

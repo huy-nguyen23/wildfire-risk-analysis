@@ -1,22 +1,32 @@
-pandas
-requests
-python-dotenv
-matplotlib 
-jupyter
+# Install:  uv pip install -r requirements.txt   (or: pip install -r requirements.txt)
 
-cdsapi
-xarray
-netCDF4
-h5netcdf
-geopandas
+# Data
+pandas==3.1.1
+numpy==2.5.5
+pyarrow==26.0.1
+requests==2.34.2
+python-dotenv==1.2.4
 
-rasterio
+# Downloading and reading the three sources
+cdsapi==0.7.7
+xarray==2026.9.0
+netCDF4==1.7.5.1.post1
+h5netcdf==1.8.3
+rasterio==1.5.2
+geopandas==1.2.0
+shapely==2.2.0
 
-scikit-learn 
+# Model
+scikit-learn==1.9.1
 
-pyarrow
-plotly
-kaleido
-folium
+# Charts, maps and the web app
+matplotlib==3.11.2
+plotly==7.2.0
+kaleido==1.5.2
+folium==1.0.0
+streamlit==1.68.0
 
-streamlit
+# Notebooks
+jupyter==1.1.1
+ipykernel==7.4.0
+nbconvert==7.17.2

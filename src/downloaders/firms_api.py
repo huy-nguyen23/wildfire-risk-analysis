@@ -1,4 +1,4 @@
-from config import FIRMS_BASE,MAP_KEY,MAX_DAY_RANGE, RAW_DIR
+from config import FIRMS_BASE,MAP_KEY,MAX_DAY_RANGE, RAW_DIR,require_map_key
 from pathlib import Path
 import requests
 import pandas as pd
@@ -16,7 +16,7 @@ def check_map_key(verbose=True):
         dict with 'current_transactions', 'transaction_limit' and
         'transaction_interval', or None if the request failed.
     """
-    url=f"{FIRMS_BASE}/mapserver/mapkey_status/?MAP_KEY={MAP_KEY}"
+    url=f"{FIRMS_BASE}/mapserver/mapkey_status/?MAP_KEY={require_map_key()}"
     try: 
         response=requests.get(url)
         response.raise_for_status()
@@ -47,7 +47,7 @@ def get_data_availability(sensor="ALL"):
         DataFrame with columns data_id, min_date, max_date (dates parsed to
         datetime so they can be compared), or None if the request failed.
     """
-    url=f"{FIRMS_BASE}/api/data_availability/csv/{MAP_KEY}/{sensor}"
+    url=f"{FIRMS_BASE}/api/data_availability/csv/{require_map_key()}/{sensor}"
     try:
         response=requests.get(url)
         response.raise_for_status()
@@ -168,7 +168,7 @@ def download_firms(source,bbox,day_range=1,date=None,use_cache=True,verbose=True
         return pd.read_csv(cache_file)
         
     
-    url=f"{FIRMS_BASE}/api/area/csv/{MAP_KEY}/{source}/{bbox}/{day_range}"
+    url=f"{FIRMS_BASE}/api/area/csv/{require_map_key()}/{source}/{bbox}/{day_range}"
     if date:
         url+=f"/{date}"
       

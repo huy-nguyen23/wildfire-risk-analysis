@@ -3,6 +3,8 @@
 data/raw/*
 data/processed/*
 data/*
+# small files that the Streamlit app reads (made by scripts/build_app_data.py)
+!data/app/
 
 __pycache__/
 *.py[cod]
@@ -11,3 +13,5 @@ __pycache__/
 venv/
 env/
 logs/*.log
+# Interactive charts and maps: made again by scripts/make_charts.py --html
+figures/*.html

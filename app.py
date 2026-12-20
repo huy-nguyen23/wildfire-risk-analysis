@@ -1,10 +1,8 @@
-import os 
 import sys 
 from pathlib import Path
 import streamlit as st 
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
-os.environ.setdefault("MAP_KEY", "not-needed-for-the-app")
 
 from app_pages import common
 
