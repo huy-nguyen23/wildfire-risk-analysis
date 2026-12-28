@@ -1,4 +1,5 @@
 import pandas as pd
+import config
 from analysis import weather_links
 
 LANDCOVER_COLUMNS = ["land_cover_dominant", "forest_pct"]
@@ -16,6 +17,8 @@ SCORE_RULES = pd.DataFrame([
 ])
 
 def sample_for_scoring(years=None,fraction=0.05,verbose=True):
+    if years is None:
+        years=config.DESIGN_YEARS
     columns = (["grid_id", "date", "year", "month", "country", "fire"] + weather_links.WEATHER_COLUMNS + LANDCOVER_COLUMNS + ["fire_weather_index"])
     return weather_links.sample_cell_days(years=years, fraction=fraction, columns=columns, verbose=verbose)
     

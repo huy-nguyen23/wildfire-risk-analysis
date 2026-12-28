@@ -31,7 +31,7 @@ def dry_season_share(totals,months=None):
     in_season = totals.loc[totals["month"].isin(months), "hotspots"].sum()
     return round(in_season / totals["hotspots"].sum() * 100, 1)
 
-def alert_results(natural,model_column,threshold,score_column="risk_score",high_from=None):
+def alert_results(natural,model_column,threshold,score_column="risk_score",high_from=5):
     rows = []
     for name, alert in [("ML model (logistic regression)", natural[model_column] >= threshold), ("Fire Risk Score: High", natural[score_column] >= high_from)]:
         row = {"method": name}
@@ -81,7 +81,7 @@ def write_insights(ranking,alerts,by_country,history_check,dry_share_pct):
     insights.append(
         f"Where it burned before, it burns again: the 20% of cells with the most past fires had "
         f"{history_check['history_pct']:.0f}% of the {history_check['year']} dry-season fire days, against "
-        f"{history_check['weather_pct']:.0f}% for the 20% with the riskiest weather. Fire history should become a model feature.")
+        f"{history_check['weather_pct']:.0f}% for the 20% with the riskiest weather. That is why the model also uses each cell's fire history.")
     return insights
     
 def draw_kpis(fig,kpis,top=0.93,height=0.1):
