@@ -71,7 +71,8 @@ def make_weather_charts():
     save(fig, "weather_by_risk_level")
 
     vietnam = scored[scored["country"] == "VNM"]
-    fig = iv.plot_weather_by_level(iv.weather_quantiles(vietnam, WEATHER), WEATHER, title="Vietnam only: a third of fire days are scored Low, so the score misses them")
+    low_share = (vietnam.loc[vietnam["fire"] == 1, "risk_level"] == "Low").mean()
+    fig = iv.plot_weather_by_level(iv.weather_quantiles(vietnam, WEATHER), WEATHER, title=f"Vietnam only: {low_share:.0%} of fire days are scored Low, so the score misses them")
     save(fig, "weather_by_risk_level_vietnam")
 
 def make_model_charts():
@@ -89,7 +90,8 @@ def make_model_charts():
     best_f1 = ev.best_f1_threshold(valid_natural, "logistic_weighted", thresholds)
     log.info("    threshold with the best F1 on 2023: %s", best_f1)
 
-    fig = iv.plot_score_vs_model(iv.score_vs_model_table(natural, "logistic_weighted"), title="Each score point raises the real fire rate; the model predicts about twice the real rate")
+    ratio = natural["logistic_weighted"].mean() / natural["fire"].mean()
+    fig = iv.plot_score_vs_model(iv.score_vs_model_table(natural, "logistic_weighted"), title=f"Each score point raises the real fire rate; the model predicts about {ratio:.1f} times the real rate")
     save(fig, "score_vs_model_by_points")
 
     curve, score = iv.precision_recall_points(natural, "logistic_weighted", thresholds)
@@ -199,7 +201,7 @@ def make_dashboard_page():
     # 2. Can we predict it: model and score on random cell-days of the test years
     model, medium_from, high_from = rm.train_final_model(verbose=False)
     natural = bl.load_natural_sample(verbose=False)
-    natural["probability"] = bl.fire_probability(model, natural)
+    natural["probability"] = rm.final_probability(model, natural)
     natural = rs.add_risk_score(natural)
     alerts = db.alert_results(natural, "probability", high_from)
     by_country = rg.metrics_by_group(natural, "probability", high_from)

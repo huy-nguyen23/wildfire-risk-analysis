@@ -95,6 +95,7 @@ FEATURE_LABELS = {
     "forest_pct": "Forest share",
     "grassland_pct": "Grassland share",
     "cropland_pct": "Cropland share",
+    "past_fire_days": "Fire days last year",
 }
 
 def plot_contributions(rows):

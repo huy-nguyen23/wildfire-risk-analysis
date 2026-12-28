@@ -6,6 +6,7 @@ from sklearn.preprocessing import StandardScaler
 from sklearn.tree import DecisionTreeClassifier,export_text
 import config 
 from analysis import weather_links 
+from features import fire_history
 
 WEATHER_FEATURES=["temp_max_c","rainfall_7d_mm","dry_days","wind_speed_kmh","soil_moisture"]
 
@@ -15,16 +16,23 @@ FEATURES=WEATHER_FEATURES+LANDCOVER_FEATURES
 
 CALENDAR_FEATURES=["month","is_dry_season"]
 
+HISTORY_FEATURES=["past_fire_days"]
+
+FINAL_FEATURES=FEATURES+HISTORY_FEATURES
+
 LEAKAGE_COLUMNS=["hotspot_count","frp_max","frp_sum","near_fire","sample_weight"]
 
 TRAIN_YEARS=[2020,2021,2022]
 VALID_YEARS=[2023]
 TEST_YEARS=[2024,2025]
+FINAL_TRAIN_YEARS=[2021,2022]
 
 def load_training_sample(columns=None,verbose=True):
     if columns is None:
         columns = ["grid_id", "date", "year", "country", "fire", "sample_weight"] + FEATURES + CALENDAR_FEATURES + ["land_cover_dominant"]
     table = pd.read_parquet(config.PROCESSED_FILES["training_sample"], columns=columns)
+    if "grid_id" in table.columns and "year" in table.columns:
+        table = fire_history.add_fire_history(table, verbose=False)
     if verbose:
         print(f"Training sample: {len(table):,} rows, {table['fire'].mean() * 100:.1f}% with fire")
     return table
@@ -33,7 +41,8 @@ def load_natural_sample(years=None,fraction=0.05,verbose=True):
     if years is None:
         years = TEST_YEARS
     columns = (["grid_id", "date", "year", "month", "country", "fire", "is_dry_season", "land_cover_dominant", "fire_weather_index"] + FEATURES)
-    return weather_links.sample_cell_days(years=years, fraction=fraction, columns=columns, verbose=verbose)
+    table = weather_links.sample_cell_days(years=years, fraction=fraction, columns=columns, verbose=verbose)
+    return fire_history.add_fire_history(table, verbose=False)
 
 def time_split(table,train_years=None,valid_years=None,test_years=None,verbose=True):
     if train_years is None:

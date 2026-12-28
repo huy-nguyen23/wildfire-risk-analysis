@@ -7,7 +7,7 @@ from matplotlib.patches import Patch
 from matplotlib.lines import Line2D 
 import plotly.graph_objects as go
 import config 
-from features import dataset_build
+from features import dataset_build,fire_history
 from analysis import risk_score
 from models import baseline,evaluation
 from visualization import hotspot_map
@@ -24,13 +24,16 @@ DISCLAIMER = "Risk estimate for a student research project, not an official fire
 
 PANEL_COLUMNS = (["grid_id", "date", "month", "latitude", "longitude", "country", "fire", "land_cover_dominant"] + baseline.FEATURES)
 
+def final_probability(model,table):
+    return baseline.fire_probability(model,table,baseline.FINAL_FEATURES)
+
 def train_final_model(verbose=True):
     sample = baseline.load_training_sample(verbose=False)
-    parts = baseline.time_split(sample, verbose=False)
-    model = baseline.train_logistic(parts["train"], use_weights=True)
+    parts = baseline.time_split(sample, train_years=baseline.FINAL_TRAIN_YEARS, verbose=False)
+    model = baseline.train_logistic(parts["train"], features=baseline.FINAL_FEATURES, use_weights=True)
 
     valid = baseline.load_natural_sample(years=baseline.VALID_YEARS, verbose=False)
-    valid["probability"] = baseline.fire_probability(model, valid)
+    valid["probability"] = final_probability(model, valid)
     thresholds = [round(step / 100, 2) for step in range(1, 61)]
     high_from = evaluation.best_f1_threshold(valid, "probability", thresholds)
     medium_from = evaluation.threshold_for_recall(valid, "probability", 0.8)
@@ -43,6 +46,8 @@ def train_final_model(verbose=True):
 def load_period(year,months,verbose=True):
     panel = dataset_build.load_analysis_dataset(years=[year], columns=PANEL_COLUMNS)
     panel = panel[panel["month"].isin(months)].reset_index(drop=True)
+    panel["year"] = year
+    panel = fire_history.add_fire_history(panel, verbose=False)
     if verbose:
         print(f"Loaded {year}, months {months}: {len(panel):,} cell-days, {panel['grid_id'].nunique():,} cells")
     return panel
@@ -56,7 +61,7 @@ def probability_level(probability,medium_from,high_from):
 def add_levels(panel,model,medium_from,high_from):
     result = risk_score.add_risk_score(panel)
     result["score_level"] = risk_score.risk_level(result["risk_score"])
-    result["probability"] = baseline.fire_probability(model, result)
+    result["probability"] = final_probability(model, result)
     result["model_level"] = probability_level(result["probability"], medium_from, high_from)
     return result
     
@@ -116,10 +121,14 @@ def top_cells_check(cells,risk_column,shares=None):
     rows = []
     for share in shares:
         n = int(len(ranked) * share / 100)
+        cutoff = ranked[risk_column].iloc[n - 1]
+        above = ranked[ranked[risk_column] > cutoff]
+        tied = ranked[ranked[risk_column] == cutoff]
+        fire_days = above["fire_days"].sum() + tied["fire_days"].sum() * (n - len(above)) / len(tied)
         rows.append({
             "riskiest_cells_pct": share,
             "cells": n,
-            "share_of_fire_days_pct": round(ranked["fire_days"].iloc[:n].sum() / total_fire_days * 100, 1),
+            "share_of_fire_days_pct": round(fire_days / total_fire_days * 100, 1),
         })
     return pd.DataFrame(rows)
 

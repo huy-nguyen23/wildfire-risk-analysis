@@ -19,6 +19,9 @@ LANDCOVER_INPUTS = {
     "grassland_pct": ("Grassland / shrubland (%)", 0.0, 100.0, 1.0),
     "cropland_pct": ("Cropland (%)", 0.0, 100.0, 1.0),
 }
+HISTORY_INPUTS = {
+    "past_fire_days": ("Days with fire in this cell last year", 0.0, 150.0, 1.0),
+}
 
 common.check_data()
 model=common.load_model()
@@ -44,6 +47,9 @@ with left:
 with right:
     st.markdown("**Land cover of the 11 km cell**")
     for feature, (label, low, high, step) in LANDCOVER_INPUTS.items():
+        st.slider(label, min_value=low, max_value=high, step=step, key=feature)
+    st.markdown("**Fire history of the cell**")
+    for feature, (label, low, high, step) in HISTORY_INPUTS.items():
         st.slider(label, min_value=low, max_value=high, step=step, key=feature)
 
 values = {}
@@ -127,7 +133,7 @@ with st.expander("Limits of this model - read before using the result", expanded
         "(higher = riskier), which is why the page shows levels.\n"
         f"- **It works better in some countries:** a High alert caught {recall['KHM']:.0%} of fires in Cambodia "
         f"but only {recall['VNM']:.0%} in Vietnam, where many fires follow rain or burn outside the dry season.\n"
-        "- **Weather and land cover only.** Many fires are lit by people (crop and land clearing), and the model does "
-        "not know where fires happened before, which is one of the strongest signs of future fires.\n"
+        "- **Weather, land cover and last year's fires only.** Many fires are lit by people (crop and land clearing): "
+        "the model sees how often a cell burned last year, but not who lights the fires or why.\n"
         f"- **Trained on {model['trained_on'][0]}-{model['trained_on'][-1]}** in five mainland countries; "
         "it has not been tested anywhere else.")

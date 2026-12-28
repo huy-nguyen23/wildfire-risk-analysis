@@ -28,39 +28,43 @@ def example_days(natural):
     for name, keep in situations:
         part = natural[keep]
         values = {}
-        for feature in bl.FEATURES:
+        for feature in bl.FINAL_FEATURES:
             values[feature] = round(float(part[feature].median()), 2)
         examples[name] = values
     return examples
 
 def usual_ranges(table):
     ranges = {}
-    for feature in bl.FEATURES:
+    for feature in bl.FINAL_FEATURES:
         ranges[feature] = [round(float(table[feature].quantile(0.01)), 2), round(float(table[feature].quantile(0.99)), 2)]
     return ranges
 
 def check_same_as_sklearn(model,content,natural,n=2000):
     rows = natural.sample(n=n, random_state=config.RANDOM_SEED)
-    sklearn_chance = bl.fire_probability(model, rows)
+    sklearn_chance = rm.final_probability(model, rows)
     biggest = 0.0
-    for index, row in rows[bl.FEATURES].iterrows():
+    for index, row in rows[bl.FINAL_FEATURES].iterrows():
         values = row.to_dict()
         biggest = max(biggest, abs(mf.fire_probability(content, values) - sklearn_chance[index]))
     return biggest
 
 def train_and_save():
+    for name in ["training_sample", "analysis_dataset"]:
+        if not config.PROCESSED_FILES[name].exists():
+            raise FileNotFoundError(f"{config.PROCESSED_FILES[name]} is missing. "
+                                    "Run scripts/build_dataset.py first (see docs/SETUP.md).")
     model, medium_from, high_from = rm.train_final_model(verbose=False)
-    log.info("    trained on %s; Medium from %s, High from %s (chosen on %s)", bl.TRAIN_YEARS, medium_from, high_from, bl.VALID_YEARS)
+    log.info("    trained on %s; Medium from %s, High from %s (chosen on %s)", bl.FINAL_TRAIN_YEARS, medium_from, high_from, bl.VALID_YEARS)
 
     natural = bl.load_natural_sample(verbose=False)
-    natural["probability"] = bl.fire_probability(model, natural)
+    natural["probability"] = rm.final_probability(model, natural)
     natural = rs.add_risk_score(natural)
     results = db.alert_results(natural, "probability", high_from)
     by_country = rg.metrics_by_group(natural, "probability", high_from)
 
-    content = mf.model_to_dict(model, bl.FEATURES)
+    content = mf.model_to_dict(model, bl.FINAL_FEATURES)
     content["levels"] = {"medium_from": medium_from, "high_from": high_from}
-    content["trained_on"] = bl.TRAIN_YEARS
+    content["trained_on"] = bl.FINAL_TRAIN_YEARS
     content["thresholds_chosen_on"] = bl.VALID_YEARS
     content["tested_on"] = bl.TEST_YEARS
     model_row = results.iloc[0]
@@ -74,7 +78,7 @@ def train_and_save():
     for row in by_country.itertuples():
         content["recall_by_country"][row.country] = float(row.recall)
     content["examples"] = example_days(natural)
-    content["ranges"] = usual_ranges(bl.load_natural_sample(years=bl.TRAIN_YEARS, verbose=False))
+    content["ranges"] = usual_ranges(bl.load_natural_sample(years=bl.FINAL_TRAIN_YEARS, verbose=False))
 
     difference = check_same_as_sklearn(model, content, natural)
     log.info("    JSON formula vs scikit-learn: biggest difference %.2e", difference)
@@ -83,7 +87,7 @@ def train_and_save():
 
     path = mf.save_model_file(content, MODEL_PATH)
     log.info("    test %s: recall %.2f, precision %.2f, F1 %.2f", bl.TEST_YEARS, model_row["recall"], model_row["precision"], model_row["f1"])
-    log.info("    saved %s (%.1f KB)", path, path.stat().st_size / 1024)
+    log.info("    saved %s (%.1f KB)", config.short_path(path), path.stat().st_size / 1024)
     
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Train the fire model and save it as data/app/fire_model.json for the app.")

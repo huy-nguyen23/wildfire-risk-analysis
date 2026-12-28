@@ -45,7 +45,9 @@ st.markdown(
     "2. Weather is joined on (cell, day); land cover is joined on the cell, because it does not change daily.\n"
     "3. Days without a hotspot get **fire = 0**. For the machine-learning model, non-fire days close to a fire "
     "(1 cell, 1 day) are left out of the training sample.\n"
-    "4. The app reads small summary files made by `scripts/build_app_data.py`, not the full 3 GB dataset."
+    "4. The machine-learning model also gets the **fire history** of each cell: its number of fire days in the "
+    "previous year, which is already known on 1 January.\n"
+    "5. The app reads small summary files made by `scripts/build_app_data.py`, not the full 3 GB dataset."
 )
 
 st.subheader("Limitations")
