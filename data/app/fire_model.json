@@ -1,0 +1,150 @@
+{
+  "features": [
+    "temp_max_c",
+    "rainfall_7d_mm",
+    "dry_days",
+    "wind_speed_kmh",
+    "soil_moisture",
+    "forest_pct",
+    "grassland_pct",
+    "cropland_pct",
+    "past_fire_days"
+  ],
+  "means": [
+    28.612948,
+    37.305257,
+    7.367765,
+    5.391741,
+    0.3703,
+    66.845591,
+    7.450556,
+    22.323305,
+    21.192386
+  ],
+  "stds": [
+    4.423217,
+    47.385615,
+    17.191411,
+    3.217577,
+    0.103295,
+    34.971713,
+    13.021923,
+    31.527061,
+    17.673405
+  ],
+  "weights": [
+    0.818156,
+    -1.627608,
+    0.122038,
+    -0.114305,
+    -0.871872,
+    1.015443,
+    0.45815,
+    0.578064,
+    0.763052
+  ],
+  "intercept": -4.423698,
+  "levels": {
+    "medium_from": 0.064,
+    "high_from": 0.17
+  },
+  "trained_on": [
+    2021,
+    2022
+  ],
+  "thresholds_chosen_on": [
+    2023
+  ],
+  "tested_on": [
+    2024,
+    2025
+  ],
+  "test_results": {
+    "recall": 0.691,
+    "precision": 0.194,
+    "f1": 0.303,
+    "alert_share_pct": 15.5,
+    "mean_predicted_pct": 7.99,
+    "actual_fire_rate_pct": 4.34
+  },
+  "recall_by_country": {
+    "KHM": 0.83,
+    "LAO": 0.678,
+    "MMR": 0.773,
+    "THA": 0.624,
+    "VNM": 0.302
+  },
+  "examples": {
+    "Dry season, a day with fire": {
+      "temp_max_c": 33.75,
+      "rainfall_7d_mm": 0.48,
+      "dry_days": 13.0,
+      "wind_speed_kmh": 5.31,
+      "soil_moisture": 0.25,
+      "forest_pct": 77.69,
+      "grassland_pct": 3.62,
+      "cropland_pct": 6.05,
+      "past_fire_days": 30.0
+    },
+    "Dry season, a day without fire": {
+      "temp_max_c": 31.9,
+      "rainfall_7d_mm": 2.63,
+      "dry_days": 5.0,
+      "wind_speed_kmh": 5.06,
+      "soil_moisture": 0.27,
+      "forest_pct": 84.24,
+      "grassland_pct": 1.09,
+      "cropland_pct": 3.02,
+      "past_fire_days": 14.0
+    },
+    "Rainy season (Jul-Sep)": {
+      "temp_max_c": 28.89,
+      "rainfall_7d_mm": 65.77,
+      "dry_days": 0.0,
+      "wind_speed_kmh": 4.62,
+      "soil_moisture": 0.47,
+      "forest_pct": 83.16,
+      "grassland_pct": 1.32,
+      "cropland_pct": 3.4,
+      "past_fire_days": 16.0
+    }
+  },
+  "ranges": {
+    "temp_max_c": [
+      14.55,
+      36.79
+    ],
+    "rainfall_7d_mm": [
+      0.0,
+      211.76
+    ],
+    "dry_days": [
+      0.0,
+      78.0
+    ],
+    "wind_speed_kmh": [
+      1.46,
+      16.74
+    ],
+    "soil_moisture": [
+      0.12,
+      0.5
+    ],
+    "forest_pct": [
+      0.18,
+      100.0
+    ],
+    "grassland_pct": [
+      0.0,
+      59.78
+    ],
+    "cropland_pct": [
+      0.0,
+      98.19
+    ],
+    "past_fire_days": [
+      0.0,
+      68.0
+    ]
+  }
+}
