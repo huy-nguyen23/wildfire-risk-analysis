@@ -169,7 +169,7 @@ def save_analysis_dataset(df,year,folder=None,verbose=True):
 
     if verbose:
         size_mb = path.stat().st_size / (1024 * 1024)
-        print(f"Saved analysis dataset: {len(df):,} rows -> {path} ({size_mb:.2f} MB)")
+        print(f"Saved analysis dataset: {len(df):,} rows -> {config.short_path(path)} ({size_mb:.2f} MB)")
 
     return path
     

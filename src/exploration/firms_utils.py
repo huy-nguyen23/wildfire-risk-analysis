@@ -1,5 +1,6 @@
 import pandas as pd 
 from config import LOCAL_TZ_OFFSET_HOURS,COUNTRY_BBOX_APPROX
+from pathlib import Path
 
 def describe_firms(df,name="dataset"):
     print("=" * 64)
@@ -139,7 +140,7 @@ def plot_hotspots(df,title="Hotspot map",out_path=None):
 
     if out_path:
         fig.savefig(out_path, dpi=120, bbox_inches="tight")
-        print(f"Saved figure: {out_path}")
+        print(f"Saved figure: {Path(out_path).name}")
 
     return fig, ax
 

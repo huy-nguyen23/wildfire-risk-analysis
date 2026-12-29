@@ -244,7 +244,7 @@ def save_landcover_cells(cell_table,path=None):
     path.parent.mkdir(parents=True, exist_ok=True)
 
     cell_table.to_parquet(path, index=False)
-    print(f"Saved {len(cell_table):,} cells -> {path}")
+    print(f"Saved {len(cell_table):,} cells -> {config.short_path(path)}")
     return path
 
 def save_fire_weather_landcover(df,path=None):
@@ -254,5 +254,5 @@ def save_fire_weather_landcover(df,path=None):
     path.parent.mkdir(parents=True, exist_ok=True)
 
     df.to_parquet(path, index=False)
-    print(f"Saved {len(df):,} rows -> {path}")
+    print(f"Saved {len(df):,} rows -> {config.short_path(path)}")
     return path

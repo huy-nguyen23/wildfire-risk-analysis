@@ -5,7 +5,7 @@ from features import dataset_build
 from analysis import descriptive 
 from models import baseline,evaluation 
 
-DRY_MONTHS=[1,2,3,4]
+DRY_MONTHS=config.DRY_SEASON_MONTHS
 
 PROFILE_COLUMNS = [
     "fire_days_per_cell", "dry_season_share_pct", "forest_pct", "cropland_pct",

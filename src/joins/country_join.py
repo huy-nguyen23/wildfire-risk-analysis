@@ -64,5 +64,5 @@ def save_cell_countries(table,path=None):
     path.parent.mkdir(parents=True, exist_ok=True)
 
     table.to_parquet(path, index=False)
-    print(f"Saved {len(table):,} cells -> {path}")
+    print(f"Saved {len(table):,} cells -> {config.short_path(path)}")
     return path

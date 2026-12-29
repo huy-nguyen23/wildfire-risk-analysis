@@ -6,6 +6,7 @@ import matplotlib.pyplot as plt
 import math
 from downloaders import worldcover_api as wc
 from config import DEFAULT_YEAR,LAND_COVER_CLASSES
+from pathlib import Path
 
 def _categorical_cmap_norm():
     codes=sorted(LAND_COVER_CLASSES.keys())
@@ -50,7 +51,7 @@ def plot_landcover(data, title="Land cover", out_path=None):
 
     if out_path:
         fig.savefig(out_path, dpi=120, bbox_inches="tight")
-        print(f"Saved figure: {out_path}")
+        print(f"Saved figure: {Path(out_path).name}")
 
     return fig, ax
 

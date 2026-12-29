@@ -16,7 +16,7 @@ This document describes three things:
 
 ## 1.1 NASA FIRMS - active fire detections
 
-**Datasets used:** `VIIRS_SNPP_SP` (primary) and `MODIS_SP` (cross-check)
+**Dataset used:** `VIIRS_SNPP_SP`. `MODIS_SP` was only looked at during exploration (to compare the two sensors); every cleaned hotspot is VIIRS.
 
 **How the data is requested:** through the FIRMS **Area** endpoint, with one bounding box around all study countries. FIRMS used to offer a **Country** endpoint, but it is no longer available (its documentation page returns an error, and the current FIRMS service list only has Area, KML Fire Footprints, Data Availability and Missing Data). Because a rectangle also catches neighbouring countries and the sea, the country of every hotspot is decided later from real borders (Natural Earth 1:50m, point-in-polygon), and only hotspots inside the study countries are kept.
 
@@ -67,7 +67,7 @@ ERA5-Land is **reanalysis**, not direct measurement: a numerical weather model r
 **Three traps to remember:**
 
 1. **Request names differ from names inside the file** - request `2m_temperature`, but the downloaded NetCDF exposes it as `t2m`. Always run `print(list(ds.data_vars))` before accessing a variable.
-2. **Precipitation is accumulated, and resets at 00:00 UTC daily** - the value at any hour is the running total since that reset. Summing all 24 hourly values double-counts and overstates rainfall several times over. The value at 23:00 UTC *is* the daily total. The pipeline takes the **daily maximum** instead, which equals the 23:00 value but stays correct when an hourly row is missing.
+2. **Precipitation is accumulated, and the value at 00:00 UTC belongs to the day before** - the value at any hour is the running total since 00:00 UTC, so the value stamped 00:00 UTC is the total of the whole previous day (01:00 to 24:00). Summing all 24 hourly values double-counts and overstates rainfall several times over. The pipeline moves every hourly value back by one hour and then takes the **daily maximum**, which is the full daily total and stays correct when an hourly row is missing. Grouping the raw times by calendar day (without the one-hour shift) would put the previous day's total on 00:00 and carry yesterday's rain into today. Because each ERA5 file holds one month, the total of the last day of a month comes from the next month's file; the files are combined before the daily maximum is taken. The last day of the study period (31 Dec 2025) misses its final hour.
 3. **Wind is a vector, not a single number** - speed must be computed as `sqrt(u10² + v10²)` for **each hour first**, then averaged. Averaging `u10` and `v10` first lets opposite winds cancel out (12 h of 10 m/s east wind + 12 h of 10 m/s west wind would give 0 m/s).
 
 Current downloads name the time dimension `valid_time` (older documentation says `time`), and carry scalar metadata coordinates `number` and `expver` that are not data axes.
@@ -144,7 +144,7 @@ A duplicated key means the same cell-day was built twice, usually by a merge tha
 
 | Source | Native cadence | How it becomes daily |
 |---|---|---|
-| FIRMS | Instantaneous, UTC | Group the day's detections → count, take max and sum of FRP |
+| FIRMS | Instantaneous, UTC | Group the day's detections → count, take max and sum of FRP. Days are UTC days (07:00 to 07:00 in Indochina time), so a night pass at about 01:30 local time counts for the previous date; weather uses the same UTC days, so fire and weather stay aligned |
 | ERA5-Land | 24 values/day | Temperature → **max** and **mean**; rainfall → **daily total**; wind → **mean** |
 | WorldCover | No time dimension | Joined statically - the same value for every date | 
 
@@ -187,8 +187,8 @@ Each cell reports both the dominant group and the percentage of each group, sinc
 | `temp_max_c` | float64 | degrees Celsius | ERA5-Land | -90 .. 60 | Daily maximum air temperature |
 | `temp_mean_c` | float64 | degrees Celsius | ERA5-Land | -90 .. 60 | Daily mean air temperature |
 | `rainfall_mm` | float64 | mm | ERA5-Land | 0 .. None | Total precipitation that day |
-| `rainfall_7d_mm` | float64 | mm | ERA5-Land | 0 .. None | Rain over the previous week - dry weeks precede fire seasons |
-| `dry_days` | int64 | days | ERA5-Land | 0 .. None | Length of the current dry spell |
+| `rainfall_7d_mm` | float64 | mm | ERA5-Land | 0 .. None | Rain over the 7 days ending on this day (this day included) - dry weeks precede fire seasons |
+| `dry_days` | int64 | days | ERA5-Land | 0 .. None | Length of the current dry spell: days in a row, this day included, with less than 1 mm of rain (`config.DRY_DAY_THRESHOLD_MM`) |
 | `wind_speed_kmh` | float64 | km/h | ERA5-Land | 0 .. None | Daily mean wind speed - wind spreads fire |
 | `soil_moisture` | float64 | m3/m3 | ERA5-Land | 0 .. 1 | Surface soil water content - already a ratio, no conversion |
 | `land_cover_dominant` | object | - | WorldCover | - | Most common land-cover group in the cell |
@@ -203,10 +203,16 @@ The columns above are the contract checked by `schema.validate_schema()`. The sa
 |---|---|---|---|---|
 | `landcover_coverage_pct` | float64 | % | WorldCover | Share of the cell covered by the land cover map; cells below 50% have empty land cover |
 | `day_of_year` | int64 | day | derived | Calendar day, 1 .. 366 |
-| `is_dry_season` | int64 | 0/1 | derived | 1 for January to May, the mainland Southeast Asia dry season (`config.DRY_SEASON_MONTHS`) |
+| `is_dry_season` | int64 | 0/1 | derived | 1 for January to April, the mainland Southeast Asia dry season and fire season (`config.DRY_SEASON_MONTHS`) |
 | `dry_wind_interaction` | float64 | days × km/h | derived | `dry_days × wind_speed_kmh` - a long dry spell matters more when it is windy |
 | `fire_weather_index` | float64 | - | derived | `temp_max_c × (wind_speed_kmh + 1) / ((rainfall_7d_mm + 1) × (soil_moisture + 0.05))` - a simple danger proxy, higher when hot, dry and windy. The small constants avoid division by zero. Not the official Canadian FWI |
 | `is_extreme_heat` | int64 | 0/1 | derived | 1 when `temp_max_c ≥ 35` (`config.EXTREME_HEAT_C`) |
+
+The model adds one more column when it loads its data (`src/features/fire_history.py`), so the analysis table does not need to be rebuilt for it:
+
+| Column | Type | Unit | Source | Description |
+|---|---|---|---|---|
+| `past_fire_days` | float64 | days | FIRMS | Fire days of the same cell in the **previous calendar year**. Known on 1 January, so it uses nothing from the day being predicted. Empty for 2020, the first year of data; this is why the final model is trained on 2021-2022 |
 
 ## 2.8 How the sources are joined
 

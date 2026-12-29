@@ -373,6 +373,6 @@ def save_clean(df,path=None):
                 result[column] = result[column].dt.tz_localize(None)
 
     result.to_parquet(path, index=False)
-    print(f"Saved {len(result):,} rows -> {path}")
+    print(f"Saved {len(result):,} rows -> {config.short_path(path)}")
 
     return path

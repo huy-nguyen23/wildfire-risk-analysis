@@ -239,7 +239,7 @@ def save_training_sample(sample,path=None,verbose=True):
 
     if verbose:
         size_mb = path.stat().st_size / (1024 * 1024)
-        print(f"Saved training sample: {len(sample):,} rows -> {path} ({size_mb:.2f} MB)")
+        print(f"Saved training sample: {len(sample):,} rows -> {config.short_path(path)} ({size_mb:.2f} MB)")
 
     return path
 

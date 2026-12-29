@@ -243,5 +243,5 @@ def save_fire_weather(df,path=None):
     path.parent.mkdir(parents=True, exist_ok=True)
 
     df.to_parquet(path, index=False)
-    print(f"Saved {len(df):,} rows -> {path}")
+    print(f"Saved {len(df):,} rows -> {config.short_path(path)}")
     return path
