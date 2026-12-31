@@ -17,10 +17,9 @@ Cambodia and Myanmar, 2020-2025. On that table it builds a transparent rule-base
 1. **Total size hides the real picture.** Myanmar has the most hotspots (339k per year), but Cambodia burns the
    most for its area: 770 hotspots per 1,000 km² per year, almost 5 times Vietnam (159).
 2. **Fire is strongly seasonal.** 93% of all hotspots fall in January-April, the dry season; March alone has 37%.
-3. **Weather and fire history explain a lot, but not everything.** On unseen years (2024-2025) the model catches 61% of fire
-   days while raising alerts on 14% of cell-days. A five-rule score anyone can check by hand is almost as good.
-4. **One model does not fit every country.** The same model catches 71% of fires in Cambodia and Myanmar but
-   only 28% in Vietnam, where many fires happen after rain or outside the dry season.
+3. **Weather and fire history explain a lot, but not everything.** On unseen years (2024-2025) the model catches 69% of fire days while raising alerts on 16% of cell-days. A five-rule score anyone can check by hand is not far behind: it catches 67%, with alerts on 19% of cell-days.
+4. **One model does not fit every country.** The same model catches 83% of fires in Cambodia and 77% in Myanmar but
+   only 30% in Vietnam, where many fires happen after rain or outside the dry season.
 5. **Where it burned before, it burns again.** In the 2025 dry season, the 20% of grid cells with the most past
    fires had 48% of all fire days, against 31% for the 20% with the riskiest weather. This is why the model
    also gets each cell's fire history, which improves its ranking of risky cell-days.
@@ -68,12 +67,16 @@ Tested on a random 5% of all cell-days, with the real fire rate of 4.3%.
 
 | Method | Alerts on | Recall (fires caught) | Precision (alerts correct) | F1 | Ranking quality (ROC AUC) |
 |---|---|---|---|---|---|
-| Fire Risk Score: High (5+ points) | 17.5% of cell-days | 0.65 | 0.16 | 0.26 | 0.839 |
-| Logistic regression (best-F1 threshold from 2023) | 14.4% | 0.61 | 0.18 | 0.28 | 0.865 |
-| Decision tree, depth 6 | 9.0% | 0.46 | 0.22 | 0.30 | 0.865 |
+| Fire Risk Score: High (5+ points) | 18.8% of cell-days | 0.67 | 0.16 | 0.25 | 0.842 |
+| **Logistic regression with fire history (used in the app)** | 15.5% | 0.69 | 0.19 | 0.30 | 0.882 |
+| Logistic regression, weather and land cover only | 14.4% | 0.61 | 0.18 | 0.28 | 0.866 |
+| Decision tree (depth 6), weather and land cover only | 9.2% | 0.47 | 0.22 | 0.30 | 0.865 |
 
-A balanced test set (25% fire) would give a ROC AUC of 0.927, which looks better but does not reflect how
-rare fire days really are. That is why every number above is measured on cell-days drawn at random.
+The alert thresholds of the logistic models and the tree are the ones with the best F1 on 2023. The two models
+without fire history are trained on 2020-2022.
+
+On a balanced test set (25% fire) the weather and land-cover model would get a ROC AUC of 0.929 instead of 0.866,
+which looks better but does not reflect how rare fire days really are. That is why every number above is measured on cell-days drawn at random.
 
 The web app uses the logistic regression because each input's effect can be shown, and it is stored as a small
 JSON file (means, standard deviations and weights). The app computes the probability with plain Python, without
@@ -81,7 +84,7 @@ scikit-learn, and the result was checked against scikit-learn (difference below 
 
 | ![Risk map](figures/risk_map_day.png) | ![Model by country](figures/model_by_country.png) |
 |---|---|
-| Risk level of every grid cell on 15 March 2025, from the rules (left) and the model (right), with that day's hotspots | Recall and precision of the same model in each country |
+| Risk level of every grid cell on 15 March 2025, from the rules (left) and the model (right), with that day's hotspots | The weather and land-cover model (without fire history) in each country |
 
 ## The web app
 
@@ -132,10 +135,10 @@ data/app/                 small files read by the web app (the full data is buil
 - **Not an official warning system.** These are research estimates from historical data.
 - **Hotspots are not burned area.** A satellite sees a fire only when it passes over and the sky is clear;
   small or short fires, and fires under clouds or thick smoke, are missed.
-- **The model over-estimates the chance of fire** (8.7% on average against 4.3% in reality), mainly because
+- **The model over-estimates the chance of fire** (8.0% on average against 4.3% in reality), mainly because
   non-fire days next to fires were left out of training. The risk *ranking* is still useful; the exact percentage
   should be read with care.
-- **Vietnam is predicted poorly** (recall 0.28): its fires follow different patterns from the dry-season burning
+- **Vietnam is predicted poorly** (recall 0.30): its fires follow different patterns from the dry-season burning
   that dominates the region.
 - **Fire history is only last year's count.** It tells the model where fires are usual, not who lights them or
   why; a cell that starts burning for the first time gets no help from it.
