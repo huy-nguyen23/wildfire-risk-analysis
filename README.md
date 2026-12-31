@@ -8,7 +8,7 @@ reanalysis and ESA land cover) into one table of **35.9 million grid-cell days**
 Cambodia and Myanmar, 2020-2025. On that table it builds a transparent rule-based **Fire Risk Score**, a
 **logistic regression model**, risk maps, and an interactive **web app**.
 
-**Live app:** _(link added after deployment)_
+**Live app:** https://wildfire-risk-analysis.streamlit.app/
 
 ![Summary dashboard](figures/dashboard.png)
 
@@ -84,7 +84,7 @@ scikit-learn, and the result was checked against scikit-learn (difference below 
 
 | ![Risk map](figures/risk_map_day.png) | ![Model by country](figures/model_by_country.png) |
 |---|---|
-| Risk level of every grid cell on 15 March 2025, from the rules (left) and the model (right), with that day's hotspots | The weather and land-cover model (without fire history) in each country |
+| Risk level of every grid cell on 15 March 2025, from the rules (left) and the model (right), with that day's hotspots | Recall and precision of the same model in each country |
 
 ## The web app
 

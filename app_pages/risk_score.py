@@ -36,9 +36,13 @@ with right:
     check = app_charts.level_check(cell_table)
     st.dataframe(check.rename(columns={"level": "Level", "cells": "Cells", "fire_days": "Fire days", "share_of_cells_pct": "% of cells", "share_of_fire_days_pct": "% of fire days"}), hide_index=True, width="stretch")
     high = check[check["level"] == "High"].iloc[0]
-    st.caption(f"High cells are {high['share_of_cells_pct']:.0f}% of the area but had "
-               f"{high['share_of_fire_days_pct']:.0f}% of the fire days. "
-               "Weather explains *when* fires happen better than *where*: see the risk maps in the report.")
+    if high["share_of_cells_pct"] < 0.5:
+        st.caption("Almost no cell has a High average score for these filters. "
+                   "Choose a dry-season month, such as March, to see High cells.")
+    else:
+        st.caption(f"High cells are {high['share_of_cells_pct']:.0f}% of the area but had "
+                   f"{high['share_of_fire_days_pct']:.0f}% of the fire days. "
+                   "Weather explains *when* fires happen better than *where*: see the risk maps in the report.")
 
 cell_columns = ["grid_id", "latitude", "longitude", "country", "land_cover_dominant", "mean_score", "high_share_pct", "fire_days"]
 common.download_csv(cell_table[cell_columns], "Risk score per grid cell (CSV)", f"risk_score_by_cell_{common.file_tag(countries, year, month)}.csv")
