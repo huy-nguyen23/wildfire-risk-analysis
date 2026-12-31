@@ -12,7 +12,7 @@ st.caption(common.describe_filters(countries, year, month))
 with st.expander("How the score works: 5 simple rules, 0-7 points", expanded=False):
     st.dataframe(risk_score.SCORE_RULES, hide_index=True, width="stretch")
     st.markdown("**Low** 0-2 points · **Medium** 3-4 points · **High** 5-7 points. "
-                "The point thresholds were chosen by comparing the score with past hotspots (2020-2025).")
+                "The point thresholds were chosen by comparing the score with past hotspots (2020-2023).")
 
 summary = common.summary_for(countries, year, month)
 cell_table = summary["cell_table"]
